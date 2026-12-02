@@ -471,8 +471,8 @@
   }
   function telaLogin() {
     return '<header class="topo"><span class="tit">☕ Planejamento Estratégico do Cafeicultor · Sebrae-SP</span></header><main class="principal" style="max-width:560px"><section class="cartao"><h1>Entrar</h1>' +
-      '<p class="ajuda">Entre com o e-mail e a senha cadastrados no Supabase. Seus produtores ficam guardados na nuvem e também neste aparelho.</p><form>' +
-      '<div class="campo"><label for="em">E-mail</label><input type="email" id="em" autocomplete="username"></div><div class="campo" style="margin-top:.6rem"><label for="se">Senha</label><input type="password" id="se" autocomplete="current-password"></div>' +
+      '<p class="ajuda">Digite o seu usuário e a senha. Seus produtores ficam guardados na nuvem e também neste aparelho.</p><form>' +
+      '<div class="campo"><label for="em">Usuário</label><input type="text" id="em" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="paulo"></div><div class="campo" style="margin-top:.6rem"><label for="se">Senha</label><input type="password" id="se" autocomplete="current-password"></div>' +
       '<div id="msgLogin" class="alertas" style="display:none"></div><div class="acoes-topo"><button type="submit" class="b-princ" data-acao="entrar">Entrar</button><button type="button" data-acao="semNuvem">Usar só neste aparelho</button></div></form></section></main>';
   }
   function blocoNuvem() {

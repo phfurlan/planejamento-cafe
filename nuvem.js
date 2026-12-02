@@ -14,7 +14,10 @@
   function tokenDe(j) {
     return { token: j.access_token, refresh: j.refresh_token, email: (j.user && j.user.email) || N.email(), expira: Date.now() + (j.expires_in || 3600) * 1000 };
   }
-  N.entrar = function (email, senha) {
+  // O Supabase exige e-mail. Quem digita só o usuário (sem @) vira usuario@DOMINIO, um endereço de mentira que nunca recebe nada.
+  var DOMINIO = '@usuarios.planejamento-cafe.app';
+  N.entrar = function (usuario, senha) {
+    var email = String(usuario || '').trim().toLowerCase(); if (email.indexOf('@') < 0) email += DOMINIO;
     return fetch(cfg.url + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: cfg.chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, password: senha }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error_description || j.msg || 'E-mail ou senha incorretos'); guarda(tokenDe(j)); }); });
   };

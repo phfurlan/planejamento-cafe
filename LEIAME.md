@@ -77,7 +77,7 @@ Você faz uma vez só:
 2. Clique em **New project**. Dê o nome `planejamento-cafe`, escolha uma senha para o banco (anote), região **South America (São Paulo)** e clique em **Create new project**. Espere uns 2 minutos.
 3. No menu da esquerda, clique em **SQL Editor**, depois em **New query**.
 4. Abra o arquivo `supabase-setup.sql` desta pasta, copie tudo, cole na janela e clique em **Run**. Deve aparecer "Success".
-5. No menu da esquerda, clique em **Authentication** e depois em **Users**. Clique em **Add user** > **Create new user**, digite o seu e-mail e uma senha, marque **Auto Confirm User** e clique em **Create user**. Esse e-mail e senha são o seu login no site.
+5. No menu da esquerda, clique em **Authentication** e depois em **Users**. Clique em **Add user** > **Create new user**. No campo e-mail escreva o seu usuário seguido de `@usuarios.planejamento-cafe.app` (exemplo: `paulo@usuarios.planejamento-cafe.app`), escolha uma senha, marque **Auto Confirm User** e clique em **Create user**. No site você digita só `paulo` e a senha. Não é um e-mail de verdade e não recebe nada.
 6. Ainda em **Authentication**, abra **Sign In / Providers** (ou **Settings**) e **desligue** a opção **Allow new users to sign up**. Assim ninguém mais cria conta.
 7. No menu da esquerda, clique em **Project Settings** (a engrenagem) e depois em **API**. Copie dois valores: **Project URL** e a chave **anon public**.
 8. Abra o arquivo `config.js` desta pasta no Bloco de Notas e cole os dois valores entre as aspas, assim:
