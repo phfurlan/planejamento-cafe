@@ -617,7 +617,8 @@
     addLinha: function (el) {
       var arr = getP(D(), el.dataset.p); if (el.dataset.p === 'smart' && arr.length >= 5) return;
       arr.push(MODELOS[el.dataset.modelo]()); render(true); salvar();
-      var rows = $$('table.ed tbody tr'); var last = rows[rows.length - 1]; var inp = last && $('input,textarea,select', last); if (inp && el.dataset.p !== 'smart') inp.focus();
+      // cursor vai para a linha nova da MESMA tabela (o parque tem duas tabelas com os mesmos talhões)
+      var inp = $('#principal [data-p^="' + el.dataset.p + '.' + (arr.length - 1) + '."]'); if (inp && el.dataset.p !== 'smart') inp.focus();
     },
     remLinha: function (el) {
       if (!confirm('Remover esta linha?')) return;
