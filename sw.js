@@ -1,5 +1,5 @@
 /* Deixa o site funcionar sem internet (só vale quando publicado no GitHub Pages). */
-var VERSAO = 'plano-cafe-v2';
+var VERSAO = 'plano-cafe-v3';
 var ARQUIVOS = ['./', 'index.html', 'estilo.css', 'calculos.js', 'dados-exemplo.js', 'app.js', 'impressao.js', 'nuvem.js', 'config.js', 'manifest.json', 'icone.svg'];
 
 self.addEventListener('install', function (e) {

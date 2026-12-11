@@ -6,7 +6,7 @@
   var MESES = DD.MESES, SPN = DD.SPN, PERFIS = DD.PERFIS, EXEMPLOS = DD.EXEMPLOS, AVISO = DD.AVISO;
   var LS = 'planejamento-cafe.v1';
   var S = { clientes: {}, ordem: [], apagados: [] };
-  var atual = null, etapa = 0, filtroCad = '', semSalvar = false, precisaLogin = false, semNuvem = false, tPush = null, sincronizando = false;
+  var atual = null, etapa = 0, filtroCad = '', semSalvar = false, precisaLogin = false, semNuvem = false, tPush = null, sincronizando = false, carregando = false;
 
   /* ---------- utilidades ---------- */
   var esc = PC.esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
@@ -61,12 +61,16 @@
   function gravaLocal() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { /* já avisado */ } }
   function limpo(c) { var o = Object.assign({}, c); delete o.sujo; return o; }
   function agendaPush(atraso) { if (!nv()) return; clearTimeout(tPush); tPush = setTimeout(enviarPendentes, atraso || 1500); }
+  function ehProdutor() { return !!(nv() && PC.nuvem.produtor()); }
+  function oculta(i) { return ehProdutor() && ETAPAS[i].id === 'relatorio'; } // o relatório é do consultor
+  function visiveis() { return ETAPAS.map(function (e, i) { return i; }).filter(function (i) { return !oculta(i); }); }
   function enviarPendentes() {
     if (!nv()) return Promise.resolve();
     var p = Promise.resolve();
+    if (ehProdutor()) S.apagados = [];
     S.apagados.slice().forEach(function (id) { p = p.then(function () { return PC.nuvem.remover(id); }).then(function () { S.apagados = S.apagados.filter(function (x) { return x !== id; }); }); });
     Object.keys(S.clientes).filter(function (id) { return S.clientes[id].sujo; }).forEach(function (id) {
-      p = p.then(function () { var c = S.clientes[id], ts = c.atualizado; return PC.nuvem.enviar(limpo(c)).then(function () { if (c.atualizado === ts) c.sujo = false; }); });
+      p = p.then(function () { var c = S.clientes[id], ts = c.atualizado; return PC.nuvem[ehProdutor() ? 'atualizar' : 'enviar'](limpo(c)).then(function () { if (c.atualizado === ts) c.sujo = false; }); });
     });
     return p.then(function () { gravaLocal(); flash('Salvo na nuvem ☁ ✓'); }).catch(function (e) { flash('Salvo no aparelho. Sem conexão com a nuvem agora; envio depois. (' + e.message + ')', true); agendaPush(30000); });
   }
@@ -74,6 +78,7 @@
     if (!nv() || sincronizando) return Promise.resolve();
     sincronizando = true;
     return PC.nuvem.listar().then(function (remotos) {
+      if (ehProdutor()) { receberProdutor(remotos); return enviarPendentes(); }
       var rem = {};
       remotos.forEach(function (r) {
         var rc = r.dados; if (!rc || !rc.id) return; rem[rc.id] = 1;
@@ -86,7 +91,17 @@
       Object.keys(S.clientes).forEach(function (id) { if (!rem[id]) S.clientes[id].sujo = true; });
       return enviarPendentes();
     }).catch(function (e) { flash('Não consegui falar com a nuvem: ' + e.message, true); })
-      .then(function () { sincronizando = false; gravaLocal(); if (!atual && !precisaLogin) render(true); });
+      .then(function () { sincronizando = false; carregando = false; gravaLocal(); if ((!atual || ehProdutor()) && !precisaLogin) render(true); });
+  }
+  // No aparelho do produtor fica só o que o banco liberou para ele.
+  function receberProdutor(remotos) {
+    var novo = { clientes: {}, ordem: [], apagados: [] };
+    remotos.forEach(function (r) {
+      var rc = r.dados; if (!rc || !rc.id) return;
+      var l = S.clientes[rc.id];
+      novo.clientes[rc.id] = (l && l.sujo && l.atualizado > rc.atualizado) ? l : normalizar(rc); novo.ordem.push(rc.id);
+    });
+    S = novo; if (!S.clientes[atual]) atual = null;
   }
   function marcaSujo(c) { if (nv()) c.sujo = true; }
 
@@ -463,16 +478,17 @@
 
   /* ---------- telas gerais ---------- */
   function menuHTML() {
-    var d = D(), feitas = ETAPAS.filter(function (e) { return e.feito(d); }).length;
-    return '<div class="prog">' + feitas + ' de ' + ETAPAS.length + ' etapas</div><div class="barra" aria-hidden="true"><i style="width:' + Math.round(feitas / ETAPAS.length * 100) + '%"></i></div>' +
-      ETAPAS.map(function (e, i) {
-        return '<button type="button" class="et' + (i === etapa ? ' atual' : '') + '" data-acao="etapa" data-i="' + i + '"><span class="marca">' + (e.feito(d) ? '✓' : '○') + '</span><span>' + (i + 1) + '. ' + e.nome + '</span></button>';
+    var d = D(), vis = visiveis(), feitas = vis.filter(function (i) { return ETAPAS[i].feito(d); }).length;
+    return '<div class="prog">' + feitas + ' de ' + vis.length + ' etapas</div><div class="barra" aria-hidden="true"><i style="width:' + Math.round(feitas / vis.length * 100) + '%"></i></div>' +
+      vis.map(function (i, n) {
+        var e = ETAPAS[i];
+        return '<button type="button" class="et' + (i === etapa ? ' atual' : '') + '" data-acao="etapa" data-i="' + i + '"><span class="marca">' + (e.feito(d) ? '✓' : '○') + '</span><span>' + (n + 1) + '. ' + e.nome + '</span></button>';
       }).join('');
   }
   function telaLogin() {
     return '<header class="topo"><span class="tit">☕ Planejamento Estratégico do Cafeicultor · Sebrae-SP</span></header><main class="principal" style="max-width:560px"><section class="cartao"><h1>Entrar</h1>' +
-      '<p class="ajuda">Digite o seu usuário e a senha. Seus produtores ficam guardados na nuvem e também neste aparelho.</p><form>' +
-      '<div class="campo"><label for="em">Usuário</label><input type="text" id="em" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="paulo"></div><div class="campo" style="margin-top:.6rem"><label for="se">Senha</label><input type="password" id="se" autocomplete="current-password"></div>' +
+      '<p class="ajuda">Digite o seu usuário e a senha. Os dados ficam guardados na nuvem e também neste aparelho.</p><form>' +
+      '<div class="campo"><label for="em">Usuário</label><input type="text" id="em" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="seu nome"></div><div class="campo" style="margin-top:.6rem"><label for="se">Senha</label><input type="password" id="se" autocomplete="current-password"></div>' +
       '<div id="msgLogin" class="alertas" style="display:none"></div><div class="acoes-topo"><button type="submit" class="b-princ" data-acao="entrar">Entrar</button><button type="button" data-acao="semNuvem">Usar só neste aparelho</button></div></form></section></main>';
   }
   function blocoNuvem() {
@@ -480,6 +496,10 @@
     if (semNuvem) return '<p class="dica">☁ Nuvem desligada nesta sessão: os dados ficam só neste navegador.</p>';
     var pend = Object.keys(S.clientes).filter(function (id) { return S.clientes[id].sujo; }).length + S.apagados.length;
     return '<p class="dica">☁ Conectado como <b>' + esc(PC.nuvem.email()) + '</b> · ' + (pend ? pend + ' alteração(ões) esperando envio' : 'tudo enviado') + ' <button type="button" class="b-pequeno" data-acao="sync">Sincronizar agora</button> ' + (PC.nuvem.aberto() ? '' : '<button type="button" class="b-pequeno" data-acao="sair">Sair</button>') + '</p>';
+  }
+  function telaEspera() {
+    return '<header class="topo"><span class="tit">☕ Planejamento Estratégico do Cafeicultor · Sebrae-SP</span></header><main class="principal" style="max-width:640px"><section class="cartao"><h1>Meu plano</h1>' +
+      '<p>' + (carregando ? 'Carregando o seu plano…' : 'Não encontrei o seu plano. Confira a internet e toque em Sincronizar agora. Se continuar assim, fale com o consultor.') + '</p>' + blocoNuvem() + '</section></main>';
   }
   function telaLista() {
     var itens = S.ordem.map(function (id) { return S.clientes[id]; }).filter(Boolean);
@@ -499,15 +519,19 @@
   function telaCliente() {
     var c = cliAtual(), d = c.d, e = ETAPAS[etapa];
     d.visitou[e.id] = true;
-    return '<header class="topo"><button type="button" class="menu-btn" data-acao="menu">☰ Etapas</button><button type="button" data-acao="lista">← Meus produtores</button><span class="tit">' + esc(nomeCli(c)) + (c.exemplo ? '<span class="etiqueta">EXEMPLO</span>' : '') + '</span></header>' +
-      '<div class="layout"><nav class="menu" id="menu" aria-label="Etapas">' + menuHTML() + '</nav><main class="principal" id="principal"><h1>' + (etapa + 1) + '. ' + e.nome + '</h1>' +
+    return '<header class="topo"><button type="button" class="menu-btn" data-acao="menu">☰ Etapas</button>' + (ehProdutor() ? '<button type="button" data-acao="sync">☁ Sincronizar</button><button type="button" data-acao="sair">Sair</button>' : '<button type="button" data-acao="lista">← Meus produtores</button>') + '<span class="tit">' + esc(nomeCli(c)) + (c.exemplo ? '<span class="etiqueta">EXEMPLO</span>' : '') + '</span></header>' +
+      '<div class="layout"><nav class="menu" id="menu" aria-label="Etapas">' + menuHTML() + '</nav><main class="principal" id="principal"><h1>' + (visiveis().indexOf(etapa) + 1) + '. ' + e.nome + '</h1>' +
       '<div class="barra-imp"><button type="button" data-acao="impEtapa">🖨 Imprimir esta etapa</button><button type="button" data-acao="impDossie">🖨 Imprimir o dossiê completo</button><button type="button" data-acao="impBranco">🖨 Imprimir em branco</button></div>' +
       '<div id="alertas" class="alertas" role="status"></div>' + e.tela(d) +
       '<div class="nav-fim">' + (etapa > 0 ? '<button type="button" data-acao="volta">← Voltar</button>' : '<span></span>') + (etapa < ETAPAS.length - 1 ? '<button type="button" class="b-princ" data-acao="prox">Próxima etapa →</button>' : '<button type="button" class="b-princ" data-acao="impDossie">🖨 Imprimir o dossiê completo</button>') + '</div></main></div>';
   }
   function render(manter) {
+    if (ehProdutor() && !precisaLogin) {
+      if (!atual && !carregando) atual = S.ordem[0] || null;
+      if (oculta(etapa)) etapa = 0;
+    }
     var y = window.scrollY, foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.p : null;
-    $('#app').innerHTML = precisaLogin ? telaLogin() : (atual && cliAtual() ? telaCliente() : telaLista());
+    $('#app').innerHTML = precisaLogin ? telaLogin() : (atual && cliAtual() ? telaCliente() : (ehProdutor() ? telaEspera() : telaLista()));
     recalc();
     if (manter) window.scrollTo(0, y); else window.scrollTo(0, 0);
     if (manter && foco) { var el = $('[data-p="' + foco + '"]'); if (el && el.focus) el.focus(); }
@@ -546,7 +570,7 @@
     caderno: function () { var l = DD.vazioCaderno(); l.data = Calc.hoje(); if (filtroCad) l.talhao = filtroCad; return l; }
   };
   var ACOES = {
-    lista: function () { atual = null; render(); },
+    lista: function () { atual = null; render(); sincronizar(); },
     abrir: function (el) { atual = el.dataset.id; etapa = 0; filtroCad = ''; render(); },
     novo: function () { var c = criarCliente(false); atual = c.id; etapa = 0; render(); },
     exemplo: function () { var c = criarCliente(true); atual = c.id; etapa = 0; render(); },
@@ -561,7 +585,15 @@
     },
     entrar: function (el, ev) {
       ev.preventDefault(); var m = $('#msgLogin'); m.style.display = 'none';
-      PC.nuvem.entrar($('#em').value.trim(), $('#se').value).then(function () { precisaLogin = false; render(); sincronizar(); })
+      PC.nuvem.entrar($('#em').value.trim(), $('#se').value).then(function () {
+        precisaLogin = false; atual = null; etapa = 0;
+        if (ehProdutor()) {
+          // aparelho que já tinha outros cadastros: guarda uma cópia e começa limpo
+          if (S.ordem.length) localStorage.setItem(LS + '.antes', JSON.stringify(S));
+          S = { clientes: {}, ordem: [], apagados: [] }; gravaLocal(); carregando = true;
+        }
+        render(); sincronizar();
+      })
         .catch(function (e) { m.textContent = e.message; m.style.display = 'block'; });
     },
     semNuvem: function (el, ev) { ev.preventDefault(); semNuvem = true; precisaLogin = false; render(); },
@@ -579,8 +611,8 @@
     },
     importar: function () { $('#arq').click(); },
     etapa: function (el) { etapa = +el.dataset.i; $('#menu') && $('#menu').classList.remove('aberto'); render(); },
-    prox: function () { if (etapa < ETAPAS.length - 1) { etapa++; render(); } },
-    volta: function () { if (etapa > 0) { etapa--; render(); } },
+    prox: function () { var v = visiveis(), n = v.indexOf(etapa); if (n < v.length - 1) { etapa = v[n + 1]; render(); } },
+    volta: function () { var v = visiveis(), n = v.indexOf(etapa); if (n > 0) { etapa = v[n - 1]; render(); } },
     menu: function () { $('#menu').classList.toggle('aberto'); },
     addLinha: function (el) {
       var arr = getP(D(), el.dataset.p); if (el.dataset.p === 'smart' && arr.length >= 5) return;
@@ -643,8 +675,8 @@
     abrirDlg('<h2 style="margin-top:0">' + (branco ? 'Imprimir em branco' : 'Imprimir o dossiê completo') + '</h2><p class="dica">' + (branco ? 'As mesmas tabelas, só com linhas vazias, para anotar à mão no campo.' : 'Marque as etapas que entram no dossiê.') + '</p>' +
       '<label class="chk"><input type="checkbox" id="capaOk"' + (branco ? '' : ' checked') + '> Capa</label>' +
       ETAPAS.map(function (e, i) {
-        if (branco && e.id === 'produtor') return '';
-        return '<label class="chk"><input type="checkbox" data-et="' + i + '" checked> ' + (i + 1) + '. ' + e.nome + '</label>';
+        if ((branco && e.id === 'produtor') || oculta(i)) return '';
+        return '<label class="chk"><input type="checkbox" data-et="' + i + '" checked> ' + (visiveis().indexOf(i) + 1) + '. ' + e.nome + '</label>';
       }).join('') + '<div class="dlg-bot"><button type="button" data-acao="fechar">Cancelar</button><button type="button" class="b-princ" data-acao="impOk" data-modo="' + modo + '">🖨 Imprimir</button></div>');
   }
 
@@ -694,6 +726,7 @@
       document.body.classList.add('previa-impr'); return;
     }
     precisaLogin = !!(PC.nuvem && PC.nuvem.ativa() && !PC.nuvem.logado());
+    carregando = ehProdutor();
     render(); if (nv()) sincronizar();
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(function () { });
   });

@@ -112,3 +112,12 @@ Se você publicou no GitHub, depois de qualquer mudança envie os arquivos de no
 | `manifest.json`, `sw.js`, `icone.svg` | Instalar no tablet e funcionar sem internet |
 | `teste-numeros.js` | Conferência das contas (opcional: `node teste-numeros.js`) |
 | `exemplo-dossie-completo.pdf` | O dossiê do cliente de exemplo, como fica impresso |
+
+## Acesso dos produtores
+
+Cada produtor entra com o usuário e a senha dele. Ele vê e preenche só o próprio plano; o Relatório do Sebrae não aparece para ele e você continua vendo todos.
+
+1. No Supabase, em **Authentication > Users > Add user**, crie cada usuário como `nome@usuarios.planejamento-cafe.app`, escolha a senha e marque **Auto Confirm User**.
+2. Rode o arquivo `supabase-produtores.sql` no **SQL Editor**. A última tabela mostra quem ficou ligado a qual propriedade.
+
+Cuidado: você e o produtor gravam o plano inteiro. Antes de mexer no plano de alguém, toque em **Sincronizar agora**, e evite editar os dois ao mesmo tempo.

@@ -9,10 +9,12 @@
   function guarda(s) { if (s) localStorage.setItem(KS, JSON.stringify(s)); else localStorage.removeItem(KS); }
   N.aberto = function () { return !!cfg.semLogin; };
   N.logado = function () { return N.aberto() || !!sessao(); };
-  N.email = function () { var s = sessao(); return s ? s.email : (N.aberto() ? 'acesso aberto, sem login' : ''); };
+  N.email = function () { var s = sessao(); return s ? String(s.email || '').replace(DOMINIO, '') : (N.aberto() ? 'acesso aberto, sem login' : ''); };
+  // "produtor" é uma marca gravada no Supabase (supabase-produtores.sql); o usuário não consegue mudar.
+  N.produtor = function () { var s = sessao(); return !!s && s.perfil === 'produtor'; };
 
   function tokenDe(j) {
-    return { token: j.access_token, refresh: j.refresh_token, email: (j.user && j.user.email) || N.email(), expira: Date.now() + (j.expires_in || 3600) * 1000 };
+    return { token: j.access_token, refresh: j.refresh_token, email: (j.user && j.user.email) || N.email(), perfil: (j.user && j.user.app_metadata && j.user.app_metadata.perfil) || '', expira: Date.now() + (j.expires_in || 3600) * 1000 };
   }
   // O Supabase exige e-mail. Quem digita só o usuário (sem @) vira usuario@DOMINIO, um endereço de mentira que nunca recebe nada.
   var DOMINIO = '@usuarios.planejamento-cafe.app';
@@ -42,6 +44,11 @@
   N.listar = function () { return req('/rest/v1/clientes?select=id,dados,atualizado').then(function (r) { return r.json(); }); };
   N.enviar = function (c) {
     return req('/rest/v1/clientes?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: c.id, dados: c, atualizado: new Date(c.atualizado || Date.now()).toISOString() }) });
+  };
+  // O produtor só altera o próprio cadastro (não cria nem apaga).
+  N.atualizar = function (c) {
+    return req('/rest/v1/clientes?id=eq.' + encodeURIComponent(c.id), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ dados: c, atualizado: new Date(c.atualizado || Date.now()).toISOString() }) })
+      .then(function (r) { return r.json(); }).then(function (l) { if (!l.length) throw new Error('Seu plano não está liberado para alteração. Fale com o consultor.'); });
   };
   N.remover = function (id) { return req('/rest/v1/clientes?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); };
 })();
